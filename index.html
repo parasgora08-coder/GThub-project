@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Contact Book | Your people, beautifully organized</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap">
+</head>
+
+<body>
+    <!-- Decorative Background Elements -->
+    <div class="background-decoration">
+        <!-- Address Book Icon -->
+        <svg class="bg-icon icon-1" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+            <rect x="20" y="20" width="60" height="60" rx="5" fill="none" stroke="currentColor" stroke-width="2"/>
+            <line x1="30" y1="35" x2="70" y2="35" stroke="currentColor" stroke-width="1.5"/>
+            <line x1="30" y1="45" x2="70" y2="45" stroke="currentColor" stroke-width="1.5"/>
+            <line x1="30" y1="55" x2="70" y2="55" stroke="currentColor" stroke-width="1.5"/>
+            <line x1="30" y1="65" x2="70" y2="65" stroke="currentColor" stroke-width="1.5"/>
+        </svg>
+
+        <!-- Phone Icon -->
+        <svg class="bg-icon icon-2" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+            <rect x="25" y="15" width="50" height="70" rx="5" fill="none" stroke="currentColor" stroke-width="2"/>
+            <circle cx="50" cy="75" r="3" fill="currentColor"/>
+            <line x1="35" y1="25" x2="65" y2="25" stroke="currentColor" stroke-width="1"/>
+        </svg>
+
+        <!-- Contact Card Icon -->
+        <svg class="bg-icon icon-3" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+            <rect x="15" y="30" width="70" height="50" rx="3" fill="none" stroke="currentColor" stroke-width="2"/>
+            <circle cx="30" cy="50" r="8" fill="none" stroke="currentColor" stroke-width="1.5"/>
+            <line x1="45" y1="45" x2="75" y2="45" stroke="currentColor" stroke-width="1.5"/>
+            <line x1="45" y1="55" x2="75" y2="55" stroke="currentColor" stroke-width="1.5"/>
+            <line x1="45" y1="65" x2="65" y2="65" stroke="currentColor" stroke-width="1.5"/>
+        </svg>
+
+        <!-- Email Icon -->
+        <svg class="bg-icon icon-4" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+            <rect x="15" y="30" width="70" height="45" rx="3" fill="none" stroke="currentColor" stroke-width="2"/>
+            <path d="M 15 30 L 50 55 L 85 30" fill="none" stroke="currentColor" stroke-width="2"/>
+        </svg>
+
+        <!-- User Profile Icon -->
+        <svg class="bg-icon icon-5" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="50" cy="35" r="15" fill="none" stroke="currentColor" stroke-width="2"/>
+            <path d="M 25 75 Q 25 60 50 60 Q 75 60 75 75" fill="none" stroke="currentColor" stroke-width="2"/>
+        </svg>
+
+        <!-- Search Icon -->
+        <svg class="bg-icon icon-6" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="40" cy="40" r="20" fill="none" stroke="currentColor" stroke-width="2"/>
+            <line x1="55" y1="55" x2="75" y2="75" stroke="currentColor" stroke-width="2"/>
+        </svg>
+
+        <!-- Contacts Network Icon -->
+        <svg class="bg-icon icon-7" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="50" cy="35" r="8" fill="none" stroke="currentColor" stroke-width="1.5"/>
+            <circle cx="30" cy="65" r="8" fill="none" stroke="currentColor" stroke-width="1.5"/>
+            <circle cx="70" cy="65" r="8" fill="none" stroke="currentColor" stroke-width="1.5"/>
+            <line x1="48" y1="43" x2="32" y2="57" stroke="currentColor" stroke-width="1"/>
+            <line x1="52" y1="43" x2="68" y2="57" stroke="currentColor" stroke-width="1"/>
+            <line x1="30" y1="73" x2="70" y2="73" stroke="currentColor" stroke-width="1"/>
+        </svg>
+
+        <!-- People/Team Icon -->
+        <svg class="bg-icon icon-8" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="35" cy="30" r="7" fill="none" stroke="currentColor" stroke-width="1.5"/>
+            <circle cx="65" cy="30" r="7" fill="none" stroke="currentColor" stroke-width="1.5"/>
+            <circle cx="50" cy="50" r="8" fill="none" stroke="currentColor" stroke-width="1.5"/>
+            <path d="M 30 42 Q 30 38 35 38 Q 40 38 40 42" fill="none" stroke="currentColor" stroke-width="1"/>
+            <path d="M 60 42 Q 60 38 65 38 Q 70 38 70 42" fill="none" stroke="currentColor" stroke-width="1"/>
+            <path d="M 42 62 Q 42 58 50 58 Q 58 58 58 62" fill="none" stroke="currentColor" stroke-width="1"/>
+        </svg>
+    </div>
+
+    <div class="container">
+            <header class="site-header">
+                <div class="brand-mark" aria-hidden="true">CB</div>
+                <div>
+                    <p class="eyebrow">Personal directory</p>
+                    <h1>Contact Book</h1>
+                    <p class="subtitle">A calmer place for the people who matter.</p>
+                </div>
+            </header>
+
+        <!-- Add Contact Form -->
+        <div class="form-box">
+
+                <div class="section-heading">
+                    <div>
+                        <p class="eyebrow">Keep your circle close</p>
+                        <h2>Add New Contact</h2>
+                    </div>
+                    <span class="required-note">Name and phone are required</span>
+                </div>
+
+            <form action="/add" method="POST">
+
+                <input
+                    type="text"
+                    name="name"
+                    placeholder="Enter Full Name"
+                    required
+                >
+
+                <input
+                    type="text"
+                    name="nickname"
+                    placeholder="Enter Nickname/Alias (Optional)"
+                >
+
+                <input
+                    type="text"
+                    name="phone"
+                    placeholder="Enter Primary Phone Number"
+                    required
+                >
+
+                <select name="phone_type">
+                    <option value="Mobile">Mobile</option>
+                    <option value="Home">Home</option>
+                    <option value="Work">Work</option>
+                    <option value="Other">Other</option>
+                </select>
+
+                <input
+                    type="text"
+                    name="alternate_phone"
+                    placeholder="Enter Alternate Phone Number (Optional)"
+                >
+
+                <input
+                    type="email"
+                    name="email"
+                    placeholder="Enter Email Address"
+                >
+
+                <input
+                    type="text"
+                    name="address"
+                    placeholder="Enter Street Address"
+                >
+
+                <input
+                    type="text"
+                    name="city"
+                    placeholder="Enter City"
+                >
+
+                <input
+                    type="text"
+                    name="country"
+                    placeholder="Enter Country"
+                >
+
+                <input
+                    type="text"
+                    name="company"
+                    placeholder="Enter Company/Organization"
+                >
+
+                <input
+                    type="text"
+                    name="department"
+                    placeholder="Enter Department"
+                >
+
+                <input
+                    type="text"
+                    name="job_title"
+                    placeholder="Enter Job Title"
+                >
+
+                <input
+                    type="date"
+                    name="birth_date"
+                    placeholder="Enter Birth Date"
+                >
+
+                <input
+                    type="url"
+                    name="website"
+                    placeholder="Enter Website URL"
+                >
+
+                <input
+                    type="url"
+                    name="linkedin"
+                    placeholder="Enter LinkedIn Profile URL"
+                >
+
+                <select name="preferred_contact">
+                    <option value="Phone">Phone</option>
+                    <option value="Email">Email</option>
+                    <option value="LinkedIn">LinkedIn</option>
+                    <option value="Text">Text Message</option>
+                    <option value="Other">Other</option>
+                </select>
+
+                <select name="category">
+                    <option value="">Select Category</option>
+                    <option value="Friend">Friend</option>
+                    <option value="Family">Family</option>
+                    <option value="Work">Work</option>
+                    <option value="Colleague">Colleague</option>
+                    <option value="Business">Business</option>
+                    <option value="Other">Other</option>
+                </select>
+
+                <textarea
+                    name="notes"
+                    placeholder="Enter Additional Notes (Optional)"
+                    rows="3"
+                ></textarea>
+
+                <button type="submit">
+                    Add Contact
+                </button>
+
+            </form>
+
+        </div>
+
+
+        <!-- Search -->
+        <div class="search-box">
+            <div class="section-heading compact-heading">
+                <div>
+                    <p class="eyebrow">Find someone fast</p>
+                    <h2>Search contacts</h2>
+                </div>
+                <span class="search-hint">Live search</span>
+            </div>
+            <div class="search-field">
+                <span class="search-symbol" aria-hidden="true">⌕</span>
+                <input type="text" id="searchInput" placeholder="Search by name, phone, email, company or category..." onkeyup="searchContacts()">
+            </div>
+        </div>
+
+        <!-- Contact List -->
+        <div class="contacts">
+            <div class="section-heading compact-heading">
+                <div>
+                    <p class="eyebrow">Your directory</p>
+                    <h2>Contact list</h2>
+                </div>
+                <span class="table-scroll-note">Scroll to explore details →</span>
+            </div>
+            <div class="table-scroll">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>ID</th><th>Name</th><th>Nickname</th><th>Phone</th><th>Type</th>
+                            <th>Alt Phone</th><th>Email</th><th>City</th><th>Country</th><th>Company</th>
+                            <th>Department</th><th>Job Title</th><th>Birth Date</th><th>Website</th>
+                            <th>LinkedIn</th><th>Preferred Contact</th><th>Category</th><th>Notes</th><th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="contactTable">
+                        {% for contact in contacts %}
+                        <tr>
+                            <td>{{ contact.id }}</td>
+                            <td>{{ contact.name }}</td>
+                            <td>{{ contact.nickname or "" }}</td>
+
+                        <td>{{ contact.phone }}</td>
+
+                        <td>{{ contact.phone_type or 'Mobile' }}</td>
+
+                        <td>{{ contact.alternate_phone or "" }}</td>
+
+                        <td>{{ contact.email or "" }}</td>
+
+                        <td>{{ contact.city or "" }}</td>
+
+                        <td>{{ contact.country or "" }}</td>
+
+                        <td>{{ contact.company or "" }}</td>
+
+                        <td>{{ contact.department or "" }}</td>
+
+                        <td>{{ contact.job_title or "" }}</td>
+
+                        <td>{{ contact.birth_date or "" }}</td>
+
+                        <td><a href="{{ contact.website }}" target="_blank">{{ contact.website or "" }}</a></td>
+
+                        <td><a href="{{ contact.linkedin }}" target="_blank">{{ contact.linkedin or "" }}</a></td>
+
+                        <td>{{ contact.preferred_contact or 'Phone' }}</td>
+
+                        <td>{{ contact.category or "" }}</td>
+
+                        <td>{{ contact.notes or "" }}</td>
+
+                        <td>
+                            <a
+                                href="/delete/{{ contact.id }}"
+                                class="delete-btn"
+                                onclick="return confirm('Delete this contact?')"
+                            >
+                                Delete
+                            </a>
+                        </td>
+
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+        </div>
+
+    </div>
+
+    <script src="{{ url_for('static', filename='cript.js') }}"></script>
+</body>
+
+</html>
