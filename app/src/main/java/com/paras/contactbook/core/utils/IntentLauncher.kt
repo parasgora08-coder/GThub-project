@@ -1,6 +1,7 @@
 package com.paras.contactbook.core.utils
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -8,6 +9,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
+import android.telecom.PhoneAccount
 import android.telecom.TelecomManager
 import android.widget.Toast
 import androidx.core.content.ContextCompat
@@ -21,24 +23,37 @@ object IntentLauncher {
             Manifest.permission.CALL_PHONE
         ) == PackageManager.PERMISSION_GRANTED
 
+    @SuppressLint("MissingPermission")
     fun placeDirectCall(context: Context, phoneNumber: String) {
         val clean = phoneNumber.trim()
         if (clean.isEmpty()) return
 
-        val uri = Uri.fromParts("tel", clean, null)
+        val telUri = Uri.fromParts("tel", clean, null)
 
-        // Route directly through TelecomManager when ContactBook is the Default Phone App
-        // so NexusInCallService triggers ActiveCallScreen immediately
         if (hasCallPermission(context) && CallManager.isDefaultDialer(context)) {
-            runCatching {
+            val placed = runCatching {
                 val telecom = context.getSystemService(Context.TELECOM_SERVICE) as TelecomManager
-                telecom.placeCall(uri, Bundle())
-                return
-            }
+                val extras = Bundle()
+
+                val hasPhoneState = ContextCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.READ_PHONE_STATE
+                ) == PackageManager.PERMISSION_GRANTED
+
+                if (hasPhoneState) {
+                    telecom.getDefaultOutgoingPhoneAccount(PhoneAccount.SCHEME_TEL)?.let { handle ->
+                        extras.putParcelable(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, handle)
+                    }
+                }
+
+                telecom.placeCall(telUri, extras)
+            }.isSuccess
+
+            if (placed) return
         }
 
         val action = if (hasCallPermission(context)) Intent.ACTION_CALL else Intent.ACTION_DIAL
-        val intent = Intent(action, uri).apply {
+        val intent = Intent(action, telUri).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         runCatching { context.startActivity(intent) }

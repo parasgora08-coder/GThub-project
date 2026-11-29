@@ -8,6 +8,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -36,10 +37,12 @@ class MainActivity : ComponentActivity() {
             }
 
             val baseDensity = LocalDensity.current
-            val scaledDensity = Density(
-                density = baseDensity.density,
-                fontScale = baseDensity.fontScale * custom.fontScale
-            )
+            val scaledDensity = remember(baseDensity.density, baseDensity.fontScale, custom.fontScale) {
+                Density(
+                    density = baseDensity.density,
+                    fontScale = baseDensity.fontScale * custom.fontScale
+                )
+            }
 
             CompositionLocalProvider(LocalDensity provides scaledDensity) {
                 ContactBookTheme(
@@ -50,11 +53,20 @@ class MainActivity : ComponentActivity() {
                 ) {
                     val call = activeCall
                     if (call != null) {
-                        val digits = call.number.filter { it.isDigit() }.takeLast(10)
-                        val matched = state.contacts.firstOrNull {
-                            digits.isNotEmpty() && it.primaryPhone.filter { ch -> ch.isDigit() }.endsWith(digits)
+                        val matched = remember(call.number, state.contacts) {
+                            val digits = call.number.filter { it.isDigit() }.takeLast(10)
+                            if (digits.isNotEmpty()) {
+                                state.contacts.firstOrNull {
+                                    it.primaryPhone.filter { ch -> ch.isDigit() }.endsWith(digits)
+                                }
+                            } else {
+                                null
+                            }
                         }
-                        ActiveCallScreen(callState = call, matchedContact = matched)
+                        ActiveCallScreen(
+                            callState = call,
+                            matchedContact = matched
+                        )
                     } else {
                         AppNavGraph(
                             homeViewModel = homeViewModel,

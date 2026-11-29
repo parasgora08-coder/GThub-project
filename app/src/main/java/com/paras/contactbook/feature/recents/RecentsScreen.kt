@@ -4,10 +4,10 @@ import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -57,6 +57,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -87,7 +88,10 @@ import com.paras.contactbook.core.utils.IntentLauncher
 import com.paras.contactbook.core.utils.PhoneContactsImporter
 import com.paras.contactbook.data.local.ContactEntity
 import com.paras.contactbook.feature.home.HomeViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.math.abs
 
 private val MissedRed = Color(0xFFEF4444)
@@ -119,6 +123,7 @@ fun RecentsScreen(
     var dialerDigits by remember { mutableStateOf("") }
     var pendingCallNumber by remember { mutableStateOf<String?>(null) }
     var isDefaultPhoneApp by remember { mutableStateOf(CallManager.isDefaultDialer(context)) }
+    var didInitialSync by remember { mutableStateOf(false) }
 
     val refreshLogs: () -> Unit = {
         scope.launch {
@@ -130,7 +135,8 @@ fun RecentsScreen(
         contract = ActivityResultContracts.RequestMultiplePermissions()
     ) { grants ->
         if (grants[Manifest.permission.READ_CALL_LOG] == true) refreshLogs()
-        if (grants[Manifest.permission.READ_CONTACTS] == true) {
+        if (grants[Manifest.permission.READ_CONTACTS] == true && !didInitialSync) {
+            didInitialSync = true
             scope.launch { viewModel.repository.importFromDevice(context) }
         }
     }
@@ -144,8 +150,12 @@ fun RecentsScreen(
         }
         if (!PhoneContactsImporter.hasReadContactsPermission(context)) {
             needed.add(Manifest.permission.READ_CONTACTS)
-        } else {
+        } else if (!didInitialSync) {
+            didInitialSync = true
             viewModel.repository.importFromDevice(context)
+        }
+        if (!IntentLauncher.hasCallPermission(context)) {
+            needed.add(Manifest.permission.CALL_PHONE)
         }
         if (needed.isNotEmpty()) {
             permissionsLauncher.launch(needed.toTypedArray())
@@ -171,19 +181,22 @@ fun RecentsScreen(
 
     val callPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
-    ) { _ ->
+    ) { granted ->
         pendingCallNumber?.let { number ->
-            IntentLauncher.placeDirectCall(context, number)
+            if (granted) {
+                IntentLauncher.placeDirectCall(context, number)
+            }
             pendingCallNumber = null
         }
     }
 
     val executeCall: (String) -> Unit = { number ->
-        if (number.isNotBlank()) {
+        val trimmed = number.trim()
+        if (trimmed.isNotEmpty()) {
             if (IntentLauncher.hasCallPermission(context)) {
-                IntentLauncher.placeDirectCall(context, number)
+                IntentLauncher.placeDirectCall(context, trimmed)
             } else {
-                pendingCallNumber = number
+                pendingCallNumber = trimmed
                 callPermissionLauncher.launch(Manifest.permission.CALL_PHONE)
             }
         }
@@ -208,37 +221,51 @@ fun RecentsScreen(
 
     val missedCount = remember(callLogs) { callLogs.count { it.isMissed } }
 
-    val matchingSavedContacts = remember(searchQuery, state.contacts) {
-        if (searchQuery.isBlank()) emptyList()
-        else state.contacts.filter { c ->
-            val qDigits = searchQuery.filter { it.isDigit() }
-            c.fullName.contains(searchQuery, ignoreCase = true) ||
-                    (qDigits.isNotEmpty() && c.primaryPhone.filter { it.isDigit() }.contains(qDigits)) ||
-                    c.primaryPhone.contains(searchQuery, ignoreCase = true)
-        }.take(6)
-    }
-
-    val filteredLogs = remember(callLogs, searchQuery, selectedFilter, contactByDigits) {
-        callLogs.filter { item ->
-            val matchesFilter = when (selectedFilter) {
-                RecentsFilter.ALL -> true
-                RecentsFilter.MISSED -> item.isMissed
-                RecentsFilter.TODAY -> item.isToday()
-                RecentsFilter.YESTERDAY -> item.isYesterday()
-                RecentsFilter.THIS_MONTH -> item.isThisMonth()
+    val matchingSavedContacts by produceState(
+        initialValue = emptyList<ContactEntity>(),
+        key1 = searchQuery,
+        key2 = state.contacts
+    ) {
+        if (searchQuery.isBlank()) {
+            value = emptyList()
+        } else {
+            delay(60L)
+            value = withContext(Dispatchers.Default) {
+                val qDigits = searchQuery.filter { it.isDigit() }
+                state.contacts.filter { c ->
+                    c.fullName.contains(searchQuery, ignoreCase = true) ||
+                            (qDigits.isNotEmpty() && c.primaryPhone.filter { it.isDigit() }.contains(qDigits)) ||
+                            c.primaryPhone.contains(searchQuery, ignoreCase = true)
+                }.take(6)
             }
-            val digits = item.number.filter { it.isDigit() }.takeLast(10)
-            val savedName = contactByDigits[digits]?.fullName ?: item.cachedName.orEmpty()
-            val matchesSearch = searchQuery.isBlank() ||
-                    savedName.contains(searchQuery, ignoreCase = true) ||
-                    item.number.contains(searchQuery, ignoreCase = true) ||
-                    item.dateHeaderLabel().contains(searchQuery, ignoreCase = true)
-            matchesFilter && matchesSearch
         }
     }
 
-    val groupedLogs = remember(filteredLogs) {
-        filteredLogs.groupBy { it.dateHeaderLabel() }
+    val groupedLogs by produceState(
+        initialValue = emptyMap<String, List<CallLogItem>>(),
+        key1 = callLogs,
+        key2 = searchQuery,
+        key3 = selectedFilter
+    ) {
+        if (searchQuery.isNotEmpty()) delay(60L)
+        value = withContext(Dispatchers.Default) {
+            callLogs.filter { item ->
+                val matchesFilter = when (selectedFilter) {
+                    RecentsFilter.ALL -> true
+                    RecentsFilter.MISSED -> item.isMissed
+                    RecentsFilter.TODAY -> item.isToday()
+                    RecentsFilter.YESTERDAY -> item.isYesterday()
+                    RecentsFilter.THIS_MONTH -> item.isThisMonth()
+                }
+                val digits = item.number.filter { it.isDigit() }.takeLast(10)
+                val savedName = contactByDigits[digits]?.fullName ?: item.cachedName.orEmpty()
+                val matchesSearch = searchQuery.isBlank() ||
+                        savedName.contains(searchQuery, ignoreCase = true) ||
+                        item.number.contains(searchQuery, ignoreCase = true) ||
+                        item.dateHeaderLabel().contains(searchQuery, ignoreCase = true)
+                matchesFilter && matchesSearch
+            }.groupBy { it.dateHeaderLabel() }
+        }
     }
 
     Scaffold(
@@ -352,7 +379,7 @@ fun RecentsScreen(
                 contentPadding = PaddingValues(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                items(RecentsFilter.entries) { filter ->
+                items(RecentsFilter.entries, key = { it.name }) { filter ->
                     val labelText = if (filter == RecentsFilter.MISSED && missedCount > 0) {
                         "Missed ($missedCount)"
                     } else {
@@ -372,113 +399,132 @@ fun RecentsScreen(
                 }
             }
 
-            // Results List
-            LazyColumn(
+            // Overlay Box prevents LazyColumn re-measure stutter when dialpad slides
+            Box(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .nestedScroll(scrollCollapseConnection),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                if (searchQuery.isNotBlank() && matchingSavedContacts.isNotEmpty()) {
-                    item(key = "header_contacts") {
-                        Text(
-                            text = "MATCHING CONTACTS (${matchingSavedContacts.size})",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(top = 4.dp, bottom = 2.dp)
-                        )
-                    }
-                    items(matchingSavedContacts, key = { "contact_${it.id}" }) { contact ->
-                        MatchedContactRow(
-                            contact = contact,
-                            onOpen = { onOpenProfile(contact.id, contact.primaryPhone) },
-                            onCall = { executeCall(contact.primaryPhone) }
-                        )
-                    }
-                }
-
-                if (groupedLogs.isEmpty()) {
-                    item {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 36.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .nestedScroll(scrollCollapseConnection),
+                    contentPadding = PaddingValues(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = 4.dp,
+                        bottom = if (isDialerOpen) 340.dp else 88.dp
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    if (searchQuery.isNotBlank() && matchingSavedContacts.isNotEmpty()) {
+                        item(key = "header_contacts", contentType = "section_header") {
                             Text(
-                                text = "No calls found for ${selectedFilter.label}",
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                } else {
-                    groupedLogs.forEach { (dateLabel, logsForDate) ->
-                        item(key = "date_$dateLabel") {
-                            Text(
-                                text = dateLabel.uppercase(),
+                                text = "MATCHING CONTACTS (${matchingSavedContacts.size})",
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.padding(top = 6.dp, bottom = 2.dp)
+                                modifier = Modifier.padding(top = 4.dp, bottom = 2.dp)
                             )
                         }
-                        items(logsForDate, key = { it.id }) { item ->
-                            val digits = item.number.filter { it.isDigit() }.takeLast(10)
-                            val matchedContact = contactByDigits[digits]
-                            RecentCallRow(
-                                item = item,
-                                matchedContact = matchedContact,
-                                onRowClick = {
-                                    onOpenProfile(matchedContact?.id ?: -1L, item.number)
-                                },
-                                onCallClick = { executeCall(item.number) }
+                        items(
+                            items = matchingSavedContacts,
+                            key = { "contact_${it.id}" },
+                            contentType = { "matched_contact" }
+                        ) { contact ->
+                            MatchedContactRow(
+                                contact = contact,
+                                onOpen = { onOpenProfile(contact.id, contact.primaryPhone) },
+                                onCall = { executeCall(contact.primaryPhone) }
                             )
                         }
                     }
-                }
-            }
 
-            // Docked Smart Dialer
-            AnimatedVisibility(
-                visible = isDialerOpen,
-                enter = expandVertically(expandFrom = Alignment.Bottom) + fadeIn(),
-                exit = shrinkVertically(shrinkTowards = Alignment.Bottom) + fadeOut()
-            ) {
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    tonalElevation = 6.dp,
-                    shadowElevation = 10.dp
-                ) {
-                    DockedDialerPad(
-                        digits = dialerDigits,
-                        showSaveChip = dialerDigits.length >= 3 && matchingSavedContacts.isEmpty(),
-                        onDigit = { digit ->
-                            dialerDigits += digit
-                            searchQuery = dialerDigits
-                        },
-                        onBackspace = {
-                            dialerDigits = dialerDigits.dropLast(1)
-                            searchQuery = dialerDigits
-                        },
-                        onClear = {
-                            dialerDigits = ""
-                            searchQuery = ""
-                        },
-                        onMinimize = { isDialerOpen = false },
-                        onCall = {
-                            val target = dialerDigits.ifEmpty {
-                                matchingSavedContacts.firstOrNull()?.primaryPhone
-                                    ?: filteredLogs.firstOrNull()?.number.orEmpty()
+                    if (groupedLogs.isEmpty()) {
+                        item(key = "empty_logs", contentType = "empty_state") {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 36.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "No calls found for ${selectedFilter.label}",
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             }
-                            if (target.isNotBlank()) executeCall(target)
-                        },
-                        onSaveNumber = { onAddContact(dialerDigits) }
-                    )
+                        }
+                    } else {
+                        groupedLogs.forEach { (dateLabel, logsForDate) ->
+                            item(key = "date_$dateLabel", contentType = "date_header") {
+                                Text(
+                                    text = dateLabel.uppercase(),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.padding(top = 6.dp, bottom = 2.dp)
+                                )
+                            }
+                            items(
+                                items = logsForDate,
+                                key = { it.id },
+                                contentType = { "recent_call_row" }
+                            ) { item ->
+                                val digits = item.number.filter { it.isDigit() }.takeLast(10)
+                                val matchedContact = contactByDigits[digits]
+                                RecentCallRow(
+                                    item = item,
+                                    matchedContact = matchedContact,
+                                    onRowClick = {
+                                        onOpenProfile(matchedContact?.id ?: -1L, item.number)
+                                    },
+                                    onCallClick = { executeCall(item.number) }
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // GPU-Accelerated Floating Dialer
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = isDialerOpen,
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                    enter = slideInVertically { it } + fadeIn(),
+                    exit = slideOutVertically { it } + fadeOut()
+                ) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        tonalElevation = 6.dp,
+                        shadowElevation = 10.dp
+                    ) {
+                        DockedDialerPad(
+                            digits = dialerDigits,
+                            showSaveChip = dialerDigits.length >= 3 && matchingSavedContacts.isEmpty(),
+                            onDigit = { digit ->
+                                dialerDigits += digit
+                                searchQuery = dialerDigits
+                            },
+                            onBackspace = {
+                                dialerDigits = dialerDigits.dropLast(1)
+                                searchQuery = dialerDigits
+                            },
+                            onClear = {
+                                dialerDigits = ""
+                                searchQuery = ""
+                            },
+                            onMinimize = { isDialerOpen = false },
+                            onCall = {
+                                val target = dialerDigits.ifEmpty {
+                                    matchingSavedContacts.firstOrNull()?.primaryPhone
+                                        ?: groupedLogs.values.firstOrNull()?.firstOrNull()?.number.orEmpty()
+                                }
+                                if (target.isNotBlank()) executeCall(target)
+                            },
+                            onSaveNumber = { onAddContact(dialerDigits) }
+                        )
+                    }
                 }
             }
         }
@@ -633,12 +679,14 @@ private fun DockedDialerPad(
     onCall: () -> Unit,
     onSaveNumber: () -> Unit
 ) {
-    val keys = listOf(
-        listOf("1" to "", "2" to "ABC", "3" to "DEF"),
-        listOf("4" to "GHI", "5" to "JKL", "6" to "MNO"),
-        listOf("7" to "PQRS", "8" to "TUV", "9" to "WXYZ"),
-        listOf("*" to "", "0" to "+", "#" to "")
-    )
+    val keys = remember {
+        listOf(
+            listOf("1" to "", "2" to "ABC", "3" to "DEF"),
+            listOf("4" to "GHI", "5" to "JKL", "6" to "MNO"),
+            listOf("7" to "PQRS", "8" to "TUV", "9" to "WXYZ"),
+            listOf("*" to "", "0" to "+", "#" to "")
+        )
+    }
 
     Column(
         modifier = Modifier
