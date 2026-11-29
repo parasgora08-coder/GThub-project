@@ -1,6 +1,7 @@
 package com.paras.contactbook.core.telecom
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.KeyguardManager
 import android.app.role.RoleManager
 import android.content.Context
@@ -60,6 +61,9 @@ object CallManager {
             if (state == Call.STATE_DISCONNECTED) {
                 clearAllCallState()
             } else {
+                if (state == Call.STATE_SELECT_PHONE_ACCOUNT) {
+                    autoSelectSimIfNeeded(call)
+                }
                 syncState(call)
             }
         }
@@ -71,6 +75,10 @@ object CallManager {
         currentCall = call
         resolvedNameCache = null
         call.registerCallback(callback)
+
+        if (call.state == Call.STATE_SELECT_PHONE_ACCOUNT) {
+            autoSelectSimIfNeeded(call)
+        }
 
         val rawNumber = call.details?.handle?.schemeSpecificPart.orEmpty().ifBlank { "Unknown" }
         val isIncoming = call.state == Call.STATE_RINGING
@@ -107,6 +115,21 @@ object CallManager {
         }
     }
 
+    @SuppressLint("MissingPermission")
+    private fun autoSelectSimIfNeeded(call: Call) {
+        val ctx = inCallService ?: appContext ?: return
+        if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.READ_PHONE_STATE) != PackageManager.PERMISSION_GRANTED) {
+            return
+        }
+        runCatching {
+            val telecom = ctx.getSystemService(Context.TELECOM_SERVICE) as TelecomManager
+            val firstAccount = telecom.callCapablePhoneAccounts.firstOrNull()
+            if (firstAccount != null) {
+                call.phoneAccountSelected(firstAccount, false)
+            }
+        }
+    }
+
     fun onCallRemoved(context: Context, call: Call) {
         appContext = context.applicationContext
         call.unregisterCallback(callback)
@@ -134,7 +157,9 @@ object CallManager {
 
     private fun launchCallActivity(context: Context) {
         val launchIntent = Intent(context, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                    Intent.FLAG_ACTIVITY_REORDER_TO_FRONT
         }
         runCatching { context.startActivity(launchIntent) }
     }
@@ -297,6 +322,12 @@ object CallManager {
     }
 
     fun isDefaultDialer(context: Context): Boolean {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val roleManager = context.getSystemService(RoleManager::class.java)
+            if (roleManager != null && roleManager.isRoleAvailable(RoleManager.ROLE_DIALER)) {
+                return roleManager.isRoleHeld(RoleManager.ROLE_DIALER)
+            }
+        }
         val telecom = context.getSystemService(Context.TELECOM_SERVICE) as TelecomManager
         return telecom.defaultDialerPackage == context.packageName
     }
@@ -304,7 +335,8 @@ object CallManager {
     fun createDefaultDialerIntent(context: Context): Intent {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val roleManager = context.getSystemService(RoleManager::class.java)
-            if (roleManager.isRoleAvailable(RoleManager.ROLE_DIALER) &&
+            if (roleManager != null &&
+                roleManager.isRoleAvailable(RoleManager.ROLE_DIALER) &&
                 !roleManager.isRoleHeld(RoleManager.ROLE_DIALER)
             ) {
                 return roleManager.createRequestRoleIntent(RoleManager.ROLE_DIALER)

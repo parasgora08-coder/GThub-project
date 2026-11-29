@@ -1,5 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
-<paths>
-    <files-path name="contact_photos" path="photos/" />
-    <cache-path name="shared_cards" path="shared/" />
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <files-path
+        name="internal_files"
+        path="." />
+    <files-path
+        name="call_recordings"
+        path="recordings/" />
+    <cache-path
+        name="cache_files"
+        path="." />
+    <external-files-path
+        name="external_files"
+        path="." />
 </paths>

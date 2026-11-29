@@ -23,6 +23,12 @@ object IntentLauncher {
             Manifest.permission.CALL_PHONE
         ) == PackageManager.PERMISSION_GRANTED
 
+    fun hasPhoneStatePermission(context: Context): Boolean =
+        ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.READ_PHONE_STATE
+        ) == PackageManager.PERMISSION_GRANTED
+
     @SuppressLint("MissingPermission")
     fun placeDirectCall(context: Context, phoneNumber: String) {
         val clean = phoneNumber.trim()
@@ -30,18 +36,23 @@ object IntentLauncher {
 
         val telUri = Uri.fromParts("tel", clean, null)
 
+        if (!CallManager.isDefaultDialer(context)) {
+            Toast.makeText(
+                context,
+                "Set ContactBook as Default Phone App first",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+
         if (hasCallPermission(context) && CallManager.isDefaultDialer(context)) {
             val placed = runCatching {
                 val telecom = context.getSystemService(Context.TELECOM_SERVICE) as TelecomManager
                 val extras = Bundle()
 
-                val hasPhoneState = ContextCompat.checkSelfPermission(
-                    context,
-                    Manifest.permission.READ_PHONE_STATE
-                ) == PackageManager.PERMISSION_GRANTED
-
-                if (hasPhoneState) {
-                    telecom.getDefaultOutgoingPhoneAccount(PhoneAccount.SCHEME_TEL)?.let { handle ->
+                if (hasPhoneStatePermission(context)) {
+                    val account = telecom.getDefaultOutgoingPhoneAccount(PhoneAccount.SCHEME_TEL)
+                        ?: telecom.callCapablePhoneAccounts.firstOrNull()
+                    account?.let { handle ->
                         extras.putParcelable(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, handle)
                     }
                 }

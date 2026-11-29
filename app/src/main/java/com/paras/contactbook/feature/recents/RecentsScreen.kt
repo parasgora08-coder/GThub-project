@@ -139,6 +139,12 @@ fun RecentsScreen(
             didInitialSync = true
             scope.launch { viewModel.repository.importFromDevice(context) }
         }
+        pendingCallNumber?.let { number ->
+            if (grants[Manifest.permission.CALL_PHONE] == true || IntentLauncher.hasCallPermission(context)) {
+                IntentLauncher.placeDirectCall(context, number)
+            }
+            pendingCallNumber = null
+        }
     }
 
     LaunchedEffect(Unit) {
@@ -156,6 +162,9 @@ fun RecentsScreen(
         }
         if (!IntentLauncher.hasCallPermission(context)) {
             needed.add(Manifest.permission.CALL_PHONE)
+        }
+        if (!IntentLauncher.hasPhoneStatePermission(context)) {
+            needed.add(Manifest.permission.READ_PHONE_STATE)
         }
         if (needed.isNotEmpty()) {
             permissionsLauncher.launch(needed.toTypedArray())
@@ -179,25 +188,18 @@ fun RecentsScreen(
         isDefaultPhoneApp = CallManager.isDefaultDialer(context)
     }
 
-    val callPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        pendingCallNumber?.let { number ->
-            if (granted) {
-                IntentLauncher.placeDirectCall(context, number)
-            }
-            pendingCallNumber = null
-        }
-    }
-
     val executeCall: (String) -> Unit = { number ->
         val trimmed = number.trim()
         if (trimmed.isNotEmpty()) {
-            if (IntentLauncher.hasCallPermission(context)) {
+            val missingCallPerms = buildList {
+                if (!IntentLauncher.hasCallPermission(context)) add(Manifest.permission.CALL_PHONE)
+                if (!IntentLauncher.hasPhoneStatePermission(context)) add(Manifest.permission.READ_PHONE_STATE)
+            }
+            if (missingCallPerms.isEmpty()) {
                 IntentLauncher.placeDirectCall(context, trimmed)
             } else {
                 pendingCallNumber = trimmed
-                callPermissionLauncher.launch(Manifest.permission.CALL_PHONE)
+                permissionsLauncher.launch(missingCallPerms.toTypedArray())
             }
         }
     }
